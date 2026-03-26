@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍻 Bình chọn đi nhậu 🍻</title>
+<style>
+body {
+  margin:0; padding:0;
+  font-family: 'Courier New', monospace;
+  background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+  color: #00ffcc;
+  text-align:center;
+}
+h1 { font-size:2.5em; margin-bottom:20px; text-shadow:0 0 8px #00ffcc; }
+button {
+  padding:12px 24px; margin:10px; font-size:18px;
+  border-radius:10px; border:2px solid #00ffcc; background:black; color:#00ffcc;
+  cursor:pointer; transition:0.3s;
+}
+button:hover { background:#00ffcc; color:black; transform:scale(1.1); }
+input { padding:8px; font-size:16px; margin:6px; border-radius:6px; border:1px solid #00ffcc; background:black; color:#00ffcc; }
+#formContainer, #list, #popup { margin-top:20px; display:none; text-align:center; }
+.list-item {
+  margin-bottom:8px; padding:6px 12px; border:1px solid #00ffcc; border-radius:6px;
+  background: rgba(0,255,204,0.05); transition:0.5s;
+}
+.list-item.new { animation: flash 1s ease-in-out; border-color:#ff0; }
+@keyframes flash {
+  0%,100%{ background: rgba(255,255,0,0.3); }
+  50%{ background: rgba(0,255,204,0.3); }
+}
+.popup { background:rgba(0,0,0,0.9); border:2px solid #00ffcc; padding:20px; border-radius:12px; display:inline-block; animation:pop 0.5s ease-out; }
+@keyframes pop { 0%{transform:scale(0.5);opacity:0;} 100%{transform:scale(1);opacity:1;} }
+</style>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+</head>
+<body>
+
+<h1>🍻 Bình chọn đi nhậu 🍻</h1>
+
+<div id="buttons">
+  <button id="goBtn">Đi nhậu</button>
+  <button id="noBtn">Không đi</button>
+</div>
+
+<div id="formContainer">
+  <h2>Chọn ngày giờ đi nhậu</h2>
+  <input type="text" id="name" placeholder="Tên bạn" required><br>
+  <input type="date" id="date" required>
+  <input type="time" id="time" required><br>
+  <button id="submitBtn">Gửi</button>
+  <button id="backBtn1">Quay lại lựa chọn</button>
+</div>
+
+<div id="popup" class="popup">
+  <button id="backBtn2">Quay lại lựa chọn</button>
+</div>
+
+<h2>Danh sách đăng ký:</h2>
+<div id="list"></div>
+
+<script>
+// Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyDtwQeujQNc9pP_HsGjd5iF51WAlv_OaBY",
+  authDomain: "chonngay-bc2ef.firebaseapp.com",
+  databaseURL: "https://chonngay-bc2ef-default-rtdb.firebaseio.com",
+  projectId: "chonngay-bc2ef",
+  storageBucket: "chonngay-bc2ef.firebasestorage.app",
+  messagingSenderId: "326020235650",
+  appId: "1:326020235650:web:17b0f32a3ebc0a28fd4f9b",
+  measurementId: "G-NJ0959QNGS"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Nút Đi nhậu
+document.getElementById("goBtn").addEventListener("click", () => {
+  document.getElementById("buttons").style.display="none";
+  document.getElementById("popup").style.display="none";
+  document.getElementById("formContainer").style.display="block";
+});
+
+// Nút Không đi
+document.getElementById("noBtn").addEventListener("click", () => {
+  document.getElementById("buttons").style.display="none";
+  document.getElementById("formContainer").style.display="none";
+  const popup = document.getElementById("popup");
+  popup.innerHTML = `
+    Bạn bè nói nghĩa nói tình<br>
+    Không đi nhậu được thì mình nghỉ chơi 😏<br>
+    <button id="backBtn2">Quay lại lựa chọn</button>
+  `;
+  popup.style.display="block";
+
+  document.getElementById("backBtn2").addEventListener("click", () => {
+    document.getElementById("popup").style.display="none";
+    document.getElementById("buttons").style.display="block";
+  });
+});
+
+// Gửi form
+document.getElementById("submitBtn").addEventListener("click", ()=>{
+  const name = document.getElementById("name").value.trim();
+  const date = document.getElementById("date").value;
+  const time = document.getElementById("time").value;
+  if(!name || !date || !time) { alert("Nhập đầy đủ thông tin!"); return; }
+
+  const newRef = db.ref("nhau/").push();
+  newRef.set({name,date,time});
+
+  document.getElementById("name").value="";
+  document.getElementById("date").value="";
+  document.getElementById("time").value="";
+  alert("Đăng ký thành công!");
+});
+
+// Nút quay lại trong form
+document.getElementById("backBtn1").addEventListener("click", ()=>{
+  document.getElementById("formContainer").style.display="none";
+  document.getElementById("buttons").style.display="block";
+});
+
+// Hiển thị danh sách realtime
+const listDiv = document.getElementById("list");
+let knownKeys = new Set();
+db.ref("nhau/").on("value", snapshot => {
+  listDiv.innerHTML="";
+  snapshot.forEach(child=>{
+    const key = child.key;
+    const data = child.val();
+    const div = document.createElement("div");
+    div.className="list-item";
+    div.innerHTML=`<strong>${data.name}</strong> - ${data.date} lúc ${data.time}`;
+    // Highlight người mới
+    if(!knownKeys.has(key)){
+      div.classList.add("new");
+      knownKeys.add(key);
+    }
+    listDiv.appendChild(div);
+  });
+  listDiv.style.display = snapshot.exists() ? "block" : "none";
+});
+</script>
+
+</body>
+</html>
